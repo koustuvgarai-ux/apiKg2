@@ -74,14 +74,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import (
     FastAPI,
+    File,
     HTTPException,
-    Request
+    Request,
+    UploadFile
 )
 
 from app.inference import ONNXModel
 
 from app.schemas import (
-    PredictionRequest,
     PredictionResponse
 )
 
@@ -96,6 +97,8 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 # Manage application startup and shutdown.
@@ -176,8 +179,8 @@ def readiness_check(request: Request):
     response_model=PredictionResponse
 )
 def predict(
-    request: PredictionRequest,
-    http_request: Request
+    http_request: Request,
+    file: UploadFile = File(...)
 ):
 
     model = getattr(
@@ -193,16 +196,38 @@ def predict(
             detail="Model is not ready"
         )
 
+    # Read one byte past the limit so a large file is rejected
+    # without keeping the rest of it.
+    image_bytes = file.file.read(
+        MAX_UPLOAD_BYTES + 1
+    )
+
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+
+        raise HTTPException(
+            status_code=413,
+            detail="Image is larger than 5 MB."
+        )
+
     try:
 
         prediction = model.predict(
-            request.features
+            image_bytes
         )
 
+        predicted_class = prediction[0]
+
         return {
-            "prediction": prediction[0],
-            "message": "Prediction successful"
+            "prediction": predicted_class,
+            "message": model.class_names[predicted_class]
         }
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
 
     except Exception:
 

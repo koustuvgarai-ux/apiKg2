@@ -246,7 +246,7 @@ st.set_page_config(
 
 API_BASE_URL = os.getenv(
     "API_BASE_URL",
-    "http://127.0.0.1:8002"
+    "http://127.0.0.1:8000"
 )
 
 
@@ -282,21 +282,24 @@ if st.sidebar.button(
         st.sidebar.error(str(exc))
 
 # 4. Main prediction form
-submitted, features = render_input_form()
+submitted, uploaded = render_input_form()
 
 # 5. Prediction execution
 if submitted:
-    try:
-        with st.spinner("Running model inference..."):
-            result = predict(
-                base_url=API_BASE_URL,
-                features=features
+    if uploaded is None:
+        st.warning("Upload a clothing image first.")
+    else:
+        try:
+            with st.spinner("Running model inference..."):
+                result = predict(
+                    base_url=API_BASE_URL,
+                    image=uploaded.getvalue(),
+                    filename=uploaded.name
+                )
+
+            render_prediction_result(
+                result=result
             )
 
-        render_prediction_result(
-            result=result,
-            features=features
-        )
-
-    except APIClientError as exc:
-        st.error(f"Prediction failed: {exc}")
+        except APIClientError as exc:
+            st.error(f"Prediction failed: {exc}")

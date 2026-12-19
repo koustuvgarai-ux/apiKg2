@@ -10,7 +10,8 @@ def _request_json(
     method: str,
     url: str,
     timeout: int = 10,
-    payload: dict | None = None
+    payload: dict | None = None,
+    files: dict | None = None
 ) -> dict:
 
     try:
@@ -18,6 +19,7 @@ def _request_json(
             method=method,
             url=url,
             json=payload,
+            files=files,
             timeout=timeout
         )
 
@@ -86,21 +88,24 @@ def check_api_health(
 
 def predict(
     base_url: str,
-    features: list[float],
+    image: bytes,
+    filename: str = "image.png",
     timeout: int = 15
 ) -> dict:
 
     url = f"{base_url.rstrip('/')}/predict"
 
-    payload = {
-        "features": features
-    }
-
     result = _request_json(
         method="POST",
         url=url,
         timeout=timeout,
-        payload=payload
+        files={
+            "file": (
+                filename,
+                image,
+                "application/octet-stream"
+            )
+        }
     )
 
     if (

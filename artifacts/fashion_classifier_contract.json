@@ -1,0 +1,31 @@
+{
+  "input_name": "images",
+  "output_name": "logits",
+  "input_layout": "NCHW",
+  "input_shape": [
+    "batch_size",
+    1,
+    28,
+    28
+  ],
+  "input_dtype": "float32",
+  "pixel_range": [
+    0.0,
+    1.0
+  ],
+  "preprocessing": "28x28 grayscale image followed by ToTensor()",
+  "class_names": [
+    "T-shirt/top",
+    "Trouser",
+    "Pullover",
+    "Dress",
+    "Coat",
+    "Sandal",
+    "Shirt",
+    "Sneaker",
+    "Bag",
+    "Ankle boot"
+  ],
+  "output": "10 logits in class_names order",
+  "opset_version": 18
+}

@@ -70,9 +70,7 @@ def test_prediction_success(monkeypatch):
         assert kwargs["method"] == "POST"
         assert kwargs["url"] == "http://localhost:8002/predict"
 
-        assert kwargs["json"] == {
-            "features": [1.0, 2.0, 3.0, 4.0]
-        }
+        assert kwargs["files"]["file"][1] == b"image"
 
         return FakeResponse({
             "prediction": 1,
@@ -86,7 +84,7 @@ def test_prediction_success(monkeypatch):
 
     result = predict(
         base_url="http://localhost:8002",
-        features=[1.0, 2.0, 3.0, 4.0]
+        image=b"image"
     )
 
     assert result["prediction"] == 1
@@ -115,7 +113,7 @@ def test_prediction_http_error(monkeypatch):
 
         predict(
             "http://localhost:8002",
-            [1.0, 2.0, 3.0]
+            b"image"
         )
 
 
@@ -139,7 +137,7 @@ def test_prediction_connection_error(monkeypatch):
 
         predict(
             "http://localhost:8002",
-            [1.0, 2.0, 3.0, 4.0]
+            b"image"
         )
 
 
@@ -163,7 +161,7 @@ def test_prediction_timeout(monkeypatch):
 
         predict(
             "http://localhost:8002",
-            [1.0, 2.0, 3.0, 4.0]
+            b"image"
         )
 
 
@@ -187,7 +185,7 @@ def test_invalid_json_response(monkeypatch):
 
         predict(
             "http://localhost:8002",
-            [1.0, 2.0, 3.0, 4.0]
+            b"image"
         )
 
 
@@ -212,7 +210,7 @@ def test_invalid_prediction_response_schema(monkeypatch):
 
         predict(
             "http://localhost:8002",
-            [1.0, 2.0, 3.0, 4.0]
+            b"image"
         )
 
 
@@ -236,7 +234,7 @@ def test_prediction_rejects_non_object_json(monkeypatch):
 
         predict(
             base_url="http://localhost:8002",
-            features=[1.0, 2.0, 3.0, 4.0]
+            image=b"image"
         )
 
 

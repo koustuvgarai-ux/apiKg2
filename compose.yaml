@@ -32,7 +32,7 @@ services:
     container_name: pytorch-onnx-frontend
 
     ports:
-      - "8502:8501"
+      - "8501:8501"
 
     environment:
       API_BASE_URL: http://backend:8000

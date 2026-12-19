@@ -1,5 +1,8 @@
 
+import io
+
 import pytest
+from PIL import Image
 
 from app.inference import ONNXModel
 
@@ -14,59 +17,43 @@ def model():
     return ONNXModel()
 
 
+def _png() -> bytes:
+
+    buffer = io.BytesIO()
+
+    Image.new("L", (28, 28), color=0).save(
+        buffer,
+        format="PNG"
+    )
+
+    return buffer.getvalue()
+
+
 def test_real_model_loads(model):
 
     assert model.session is not None
 
-    assert model.input_name == "features"
+    assert model.input_name == "images"
+
+    assert len(model.class_names) == 10
 
 
 def test_real_model_prediction(model):
 
-    predictions = model.predict(
-        [1.0, 2.0, 3.0, 4.0]
-    )
+    predictions = model.predict(_png())
 
     assert isinstance(predictions, list)
 
     assert len(predictions) == 1
 
-    assert predictions[0] in [0, 1]
+    assert predictions[0] in range(10)
 
 
-def test_real_model_rejects_invalid_feature_count(model):
-
-    with pytest.raises(ValueError):
-
-        model.predict(
-            [1.0, 2.0, 3.0]
-        )
-
-
-def test_real_model_rejects_non_finite_values(model):
+def test_real_model_rejects_unreadable_image(model):
 
     with pytest.raises(ValueError):
 
-        model.predict(
-            [1.0, 2.0, 3.0, float("nan")]
-        )
-
-
-def test_real_model_supports_batch_prediction(model):
-
-    predictions = model.predict(
-        [
-            1.0, 2.0, 3.0, 4.0,
-            5.0, 6.0, 7.0, 8.0
-        ]
-    )
-
-    assert len(predictions) == 2
-
-    assert all(
-        prediction in [0, 1]
-        for prediction in predictions
-    )
+        model.predict(b"not-an-image")
 
 
 def test_missing_model_file_raises_error(tmp_path):

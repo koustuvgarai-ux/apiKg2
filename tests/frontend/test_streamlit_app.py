@@ -21,7 +21,7 @@ def test_streamlit_application_renders():
 
     assert not at.exception
     assert at.title[0].value == "ML Prediction Platform"
-    assert len(at.number_input) == 4
+    assert len(at.file_uploader) == 1
 
     assert any(
         button.label == "Generate Prediction"
@@ -36,12 +36,12 @@ def test_streamlit_application_renders():
 
 def test_prediction_success(monkeypatch):
 
-    def fake_predict(base_url, features, timeout=15):
-        assert features == [1.0, 2.0, 3.0, 4.0]
+    def fake_predict(base_url, image, filename="image.png", timeout=15):
+        assert image == b"sample"
 
         return {
             "prediction": 1,
-            "message": "Prediction successful"
+            "message": "Trouser"
         }
 
     monkeypatch.setattr(
@@ -54,10 +54,11 @@ def test_prediction_success(monkeypatch):
         default_timeout=10
     ).run()
 
-    at.number_input[0].set_value(1.0)
-    at.number_input[1].set_value(2.0)
-    at.number_input[2].set_value(3.0)
-    at.number_input[3].set_value(4.0)
+    at.file_uploader[0].upload(
+        "sample.png",
+        b"sample",
+        "image/png"
+    )
 
     at.button(key="submit_prediction").click().run()
 
@@ -86,6 +87,12 @@ def test_prediction_api_error(monkeypatch):
         APP_PATH,
         default_timeout=10
     ).run()
+
+    at.file_uploader[0].upload(
+        "sample.png",
+        b"sample",
+        "image/png"
+    )
 
     at.button(key="submit_prediction").click().run()
 

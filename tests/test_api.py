@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -20,7 +19,24 @@ def client(monkeypatch):
 
         model_path = Path("fake-model.onnx")
 
-        def predict(self, features):
+        class_names = [
+            "T-shirt/top",
+            "Trouser",
+            "Pullover",
+            "Dress",
+            "Coat",
+            "Sandal",
+            "Shirt",
+            "Sneaker",
+            "Bag",
+            "Ankle boot"
+        ]
+
+        def predict(self, image):
+            if image == b"bad":
+                raise ValueError(
+                    "Could not read that file as an image."
+                )
             return [1]
 
     monkeypatch.setattr(
@@ -58,8 +74,8 @@ def test_prediction_success(client):
 
     response = client.post(
         "/predict",
-        json={
-            "features": [1.0, 2.0, 3.0, 4.0]
+        files={
+            "file": ("image.png", b"image", "image/png")
         }
     )
 
@@ -67,40 +83,44 @@ def test_prediction_success(client):
 
     assert response.json() == {
         "prediction": 1,
-        "message": "Prediction successful"
+        "message": "Trouser"
     }
 
 
-@pytest.mark.parametrize(
-    "features",
-    [
-        [1.0, 2.0, 3.0],
-        [1.0, 2.0, 3.0, 4.0, 5.0]
-    ]
-)
-def test_invalid_feature_count(client, features):
+def test_missing_file(client):
 
-    response = client.post(
-        "/predict",
-        json={
-            "features": features
-        }
-    )
+    response = client.post("/predict")
 
     assert response.status_code == 422
 
 
-def test_extra_request_field_rejected(client):
+def test_upload_too_large(client, monkeypatch):
+
+    monkeypatch.setattr(
+        "app.main.MAX_UPLOAD_BYTES",
+        4
+    )
 
     response = client.post(
         "/predict",
-        json={
-            "features": [1.0, 2.0, 3.0, 4.0],
-            "unexpected": "value"
+        files={
+            "file": ("image.png", b"12345", "image/png")
         }
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 413
+
+
+def test_unreadable_image(client):
+
+    response = client.post(
+        "/predict",
+        files={
+            "file": ("notes.txt", b"bad", "text/plain")
+        }
+    )
+
+    assert response.status_code == 400
 
 
 def test_model_not_ready(client):
@@ -118,8 +138,8 @@ def test_prediction_when_model_not_ready(client):
 
     response = client.post(
         "/predict",
-        json={
-            "features": [1.0, 2.0, 3.0, 4.0]
+        files={
+            "file": ("image.png", b"image", "image/png")
         }
     )
 
@@ -128,15 +148,15 @@ def test_prediction_when_model_not_ready(client):
 
 def test_prediction_internal_error(client):
 
-    def failing_prediction(features):
+    def failing_prediction(image):
         raise RuntimeError("Simulated inference failure")
 
     client.app.state.model.predict = failing_prediction
 
     response = client.post(
         "/predict",
-        json={
-            "features": [1.0, 2.0, 3.0, 4.0]
+        files={
+            "file": ("image.png", b"image", "image/png")
         }
     )
 

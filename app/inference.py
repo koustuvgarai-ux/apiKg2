@@ -82,17 +82,20 @@
 
 
 
+import io
+import json
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+from PIL import Image
 
 
 # Resolve the default ONNX model path.
 DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parent.parent
     / "artifacts"
-    / "model.onnx"
+    / "fashion_classifier.onnx"
 )
 
 
@@ -114,6 +117,27 @@ class ONNXModel:
                 f"ONNX model not found: {self.model_path}"
             )
 
+        contract_path = (
+            self.model_path.parent
+            / "fashion_classifier_contract.json"
+        )
+
+        if not contract_path.is_file():
+            raise FileNotFoundError(
+                f"Model contract not found: {contract_path}"
+            )
+
+        contract = json.loads(
+            contract_path.read_text(encoding="utf-8")
+        )
+
+        self.class_names = list(contract["class_names"])
+
+        if len(self.class_names) != 10:
+            raise ValueError(
+                "The model contract must list ten class names."
+            )
+
         # Create the ONNX Runtime inference session.
         self.session = ort.InferenceSession(
             str(self.model_path),
@@ -125,28 +149,43 @@ class ONNXModel:
             self.session.get_inputs()[0].name
         )
 
-    def predict(self, features):
+        if self.input_name != contract["input_name"]:
+            raise ValueError(
+                "ONNX input name does not match the model contract."
+            )
 
-        # Convert input into a float32 NumPy array.
-        input_array = np.asarray(
-            features,
-            dtype=np.float32
+    def predict(self, image_bytes):
+
+        # Resize one photo to the 28 x 28 grayscale model input.
+        try:
+
+            with Image.open(
+                io.BytesIO(image_bytes)
+            ) as image:
+
+                grayscale = image.convert("L").resize(
+                    (28, 28),
+                    Image.Resampling.BILINEAR
+                )
+
+                # Copy pixels out before the image is closed.
+                pixels = np.array(
+                    grayscale,
+                    dtype=np.float32,
+                    copy=True
+                )
+
+        except OSError as exc:
+
+            raise ValueError(
+                "Could not read that file as an image."
+            ) from exc
+
+        pixels /= 255.0
+
+        input_array = np.ascontiguousarray(
+            pixels.reshape(1, 1, 28, 28)
         )
-
-        # Validate the number of input values.
-        if input_array.size == 0 or input_array.size % 4 != 0:
-            raise ValueError(
-                "Input must contain groups of four features."
-            )
-
-        # Reject NaN and infinity values.
-        if not np.isfinite(input_array).all():
-            raise ValueError(
-                "Input features must contain finite numbers."
-            )
-
-        # Convert flat input into a batch of four features.
-        input_array = input_array.reshape(-1, 4)
 
         # Execute ONNX Runtime inference.
         outputs = self.session.run(
@@ -158,6 +197,11 @@ class ONNXModel:
 
         # Extract model logits.
         logits = outputs[0]
+
+        if logits.shape != (1, len(self.class_names)):
+            raise RuntimeError(
+                "Model output does not match the class names."
+            )
 
         # Convert logits into predicted class IDs.
         predictions = np.argmax(
